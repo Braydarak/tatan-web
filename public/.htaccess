@@ -52,11 +52,15 @@ DirectorySlash Off
   RewriteRule ^(.+)$ $1.html [END]
 
   # Producto cargado después del último build (todavía sin página propia):
-  # se ve en /producto?s=… hasta el próximo build
+  # se ve en /producto?s=… hasta el próximo build.
+  # Se excluyen los pedidos de datos RSC de Next (.txt/.rsc): si no, el slug
+  # quedaría como "vincha-elastica.txt" y rompería el link del producto.
+  RewriteCond %{REQUEST_URI} !\.(txt|rsc)$
   RewriteCond %{DOCUMENT_ROOT}/product/$1.html !-f
   RewriteRule ^product/([^/]+)$ /producto?s=$1 [R=302,L]
 
   # Categoría creada después del último build → el catálogo filtrado
+  RewriteCond %{REQUEST_URI} !\.(txt|rsc)$
   RewriteCond %{DOCUMENT_ROOT}/productos/$1.html !-f
   RewriteRule ^productos/([^/]+)$ /productos?c=$1 [R=302,L]
 </IfModule>

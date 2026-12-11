@@ -19,6 +19,7 @@ import {
 import Image from "next/image";
 import * as React from "react";
 import SuccessModal from "@/components/ui/SuccessModal";
+import ErrorModal from "@/components/ui/ErrorModal";
 import HeroSlideshow from "@/components/home/HeroSlideshow";
 import {
   apiProducts,
@@ -61,7 +62,11 @@ export type HomeBenefit = {
 /** Producto en promoción que ocupa la portada. */
 export type HomePromo = {
   enabled: boolean;
+  /** Detectar automáticamente los productos con descuento y rotarlos. */
+  auto?: boolean;
   productId: string;
+  /** Foto propia para la promo del hero (vacío = usa la foto del producto). */
+  imageSrc?: string;
   /** Texto chico arriba ("¡Oferta de la semana!") */
   label: string;
   /** Título; si queda vacío se usa el nombre del producto */
@@ -198,6 +203,7 @@ export default function HomeHeroEditor() {
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<Toast>(null);
   const [loading, setLoading] = React.useState(true);
   const [products, setProducts] = React.useState<Product[] | null>(null);
@@ -291,6 +297,21 @@ export default function HomeHeroEditor() {
     }));
   const [catUploading, setCatUploading] = React.useState<string | null>(null);
   const [combosMsg, setCombosMsg] = React.useState<string | null>(null);
+  const [promoUploading, setPromoUploading] = React.useState(false);
+  const uploadPromoImage = async (file: File) => {
+    setPromoUploading(true);
+    try {
+      const url = await apiUploadImage(file);
+      setPromo({ imageSrc: url });
+    } catch (err) {
+      pushToast(
+        "error",
+        err instanceof Error ? err.message : "No se pudo subir la imagen",
+      );
+    } finally {
+      setPromoUploading(false);
+    }
+  };
   const uploadCategoryImage = async (key: string, file: File) => {
     setCatUploading(key);
     try {
@@ -397,6 +418,11 @@ export default function HomeHeroEditor() {
   }, []);
 
   const pushToast = React.useCallback((kind: "ok" | "error", msg: string) => {
+    // Los errores del servidor se muestran en un modal (quedan hasta cerrarlo).
+    if (kind === "error") {
+      setErrorMsg(msg);
+      return;
+    }
     const id = Date.now();
     setToast({ id, kind, msg });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -488,6 +514,7 @@ export default function HomeHeroEditor() {
   return (
     <div className="relative w-full">
       <SuccessModal message={savedMsg} onClose={() => setSavedMsg(null)} />
+      <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
       {toast ? (
         <div className="fixed right-4 top-4 z-[80] w-full max-w-sm">
           <div
@@ -718,6 +745,22 @@ export default function HomeHeroEditor() {
 
               {promo.enabled ? (
                 <>
+                  <ToggleField
+                    label="Detectar ofertas automáticamente (rota entre los productos con descuento)"
+                    checked={!!promo.auto}
+                    onCheckedChange={(v) => setPromo({ auto: v })}
+                  >
+                    <Tag className="h-4 w-4 text-rose-400" strokeWidth={2} />
+                  </ToggleField>
+
+                  {promo.auto ? (
+                    <p className="rounded-xl border border-black/5 bg-zinc-50/70 p-3 text-xs leading-relaxed text-zinc-600">
+                      Se muestran y van rotando solos los productos con
+                      descuento. El botón de la portada lleva a las ofertas. Si
+                      querés, cargá una foto de promo abajo.
+                    </p>
+                  ) : (
+                    <>
                   <Field label="Producto en promoción">
                     <select
                       value={promo.productId}
@@ -787,6 +830,57 @@ export default function HomeHeroEditor() {
                       </div>
                     </div>
                   ) : null}
+                    </>
+                  )}
+
+                  <Field label="Foto de la promo (opcional)">
+                    <div className="flex items-center gap-3">
+                      {promo.imageSrc ? (
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-black/5 bg-white">
+                          <Image
+                            src={promo.imageSrc}
+                            alt=""
+                            fill
+                            unoptimized
+                            sizes="64px"
+                            className="object-contain p-1"
+                          />
+                        </div>
+                      ) : null}
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50">
+                        <Upload className="h-4 w-4" />
+                        {promoUploading
+                          ? "Subiendo…"
+                          : promo.imageSrc
+                            ? "Cambiar foto"
+                            : "Subir foto"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={promoUploading}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void uploadPromoImage(f);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      {promo.imageSrc ? (
+                        <button
+                          type="button"
+                          onClick={() => setPromo({ imageSrc: "" })}
+                          className="text-xs font-semibold text-zinc-500 transition hover:text-rose-600"
+                        >
+                          Quitar
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Si la cargás, reemplaza la foto del producto en el hero de
+                      promo. Cuadrada, ~1200×1200.
+                    </p>
+                  </Field>
 
                   <Field label="Texto chico arriba">
                     <input

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import * as React from "react";
 import {
+  BarChart3,
   Boxes,
   ExternalLink,
   Home,
@@ -30,6 +31,12 @@ const NAV_GROUPS: Array<{ title: string; items: CrmNavItem[] }> = [
     title: "Operaciones",
     items: [
       { id: "home", label: "Dashboard", href: "/crm", Icon: LayoutDashboard },
+      {
+        id: "estadisticas",
+        label: "Estadísticas",
+        href: "/crm#estadisticas",
+        Icon: BarChart3,
+      },
       { id: "ventas", label: "Ventas", href: "/crm#ventas", Icon: Receipt },
       {
         id: "productos",

@@ -344,6 +344,7 @@ export async function apiProductSave(
 ): Promise<{
   ok: boolean;
   error?: string;
+  message?: string;
   data?: Product;
   id?: string;
 }> {
@@ -353,6 +354,7 @@ export async function apiProductSave(
     return await apiFetch<{
       ok: boolean;
       error?: string;
+      message?: string;
       data?: Product;
       id?: string;
     }>("products.php", {
@@ -361,6 +363,16 @@ export async function apiProductSave(
       body: payload,
     });
   } catch (e) {
+    // Si el servidor devolvió un error (p. ej. 409 artículo duplicado), su
+    // payload viene en ApiError.data con { error, message } legible.
+    if (e instanceof ApiError && e.data && typeof e.data === "object") {
+      const d = e.data as Record<string, unknown>;
+      return {
+        ok: false,
+        error: typeof d.error === "string" ? d.error : "SAVE_FAILED",
+        message: typeof d.message === "string" ? d.message : undefined,
+      };
+    }
     return { ok: false, error: e instanceof Error ? e.message : "save failed" };
   }
 }
@@ -614,3 +626,43 @@ export const apiCategoryUpdate = (
   patch: { label?: string; active?: boolean; sortOrder?: number },
 ) => catCall("PUT", key, patch);
 export const apiCategoryDelete = (key: string) => catCall("DELETE", key);
+
+/* ================================================================
+ *  Analítica (CRM → Estadísticas). Lee los agregados de analytics.php.
+ * ============================================================== */
+
+export type AnalyticsSummary = {
+  visitors: number;
+  visits: number;
+  pageviews: number;
+  clicks: number;
+  events: number;
+};
+
+export type AnalyticsByDay = {
+  date: string;
+  visitors: number;
+  visits: number;
+  pageviews: number;
+};
+
+export type AnalyticsData = {
+  range: number;
+  since: string;
+  summary: AnalyticsSummary;
+  byDay: AnalyticsByDay[];
+  topPages: Array<{ path: string; views: number }>;
+  topClicks: Array<{ name: string; count: number }>;
+  topReferrers: Array<{ referrer: string; visits: number }>;
+  events: Array<{ name: string; count: number }>;
+  behavior: { returningVisitors: number; bounceSessions: number };
+};
+
+/** Trae los agregados de analítica para los últimos `range` días. */
+export async function apiAnalytics(range = 30): Promise<AnalyticsData> {
+  const res = await apiFetch<{ ok: boolean; data: AnalyticsData }>(
+    "analytics.php",
+    { query: { range } },
+  );
+  return res.data;
+}

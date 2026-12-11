@@ -11,6 +11,7 @@ import {
 } from "@/lib/tatan-api";
 import type { Category } from "@/lib/categories";
 import { refreshCategories } from "@/lib/use-categories";
+import ErrorModal from "@/components/ui/ErrorModal";
 
 function cx(...classes: Array<string | undefined | null | false>) {
   return classes.filter(Boolean).join(" ");
@@ -25,6 +26,7 @@ export default function Categorias() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [newLabel, setNewLabel] = React.useState("");
   const [notice, setNotice] = React.useState<Notice>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<Record<string, string>>({});
 
   const load = React.useCallback(async () => {
@@ -39,6 +41,11 @@ export default function Categorias() {
   }, [load]);
 
   const flash = (n: Notice) => {
+    // Errores del servidor → modal (queda hasta cerrarlo); avisos ok → banner.
+    if (n?.kind === "error") {
+      setErrorMsg(n.text);
+      return;
+    }
     setNotice(n);
     if (n?.kind === "ok") window.setTimeout(() => setNotice(null), 2500);
   };
@@ -126,6 +133,7 @@ export default function Categorias() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
+      <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
       {!remote && list && (
         <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

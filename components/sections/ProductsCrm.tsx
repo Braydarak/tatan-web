@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useCategories } from "@/lib/use-categories";
 import SuccessModal from "@/components/ui/SuccessModal";
+import ErrorModal from "@/components/ui/ErrorModal";
 import { LOW_STOCK } from "@/components/crm/format";
 import Image from "next/image";
 import ProductForm, { ProductFormData } from "@/components/ui/ProductForm";
@@ -541,10 +542,7 @@ export default function ProductsCrm({
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   const [editingProduct, setEditingProduct] = React.useState<ProductCrm | null>(
     null,
@@ -582,13 +580,6 @@ export default function ProductsCrm({
   const [categoryFilter, setCategoryFilter] = React.useState<
     CategoryKey | "all"
   >("all");
-
-  const toastTimer = React.useRef<number | null>(null);
-  const notify = (type: "ok" | "err", text: string) => {
-    setToast({ type, text });
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
-  };
 
   const adapt = (p: Product): ProductCrm => {
     const totalStock = Object.values(p.stockBySize).reduce((a, b) => a + b, 0);
@@ -720,10 +711,17 @@ export default function ProductsCrm({
         id: mode === "update" && editingProduct ? editingProduct.id : undefined,
       };
       const r = await apiProductSave(payload);
-      if (!r.ok) throw new Error(r.error || "No se pudo guardar el producto");
+      if (!r.ok) {
+        // Error del servidor (p. ej. artículo duplicado): modal con el motivo.
+        setErrorMsg(
+          r.message ||
+            "No se pudo guardar el producto. Revisá los datos e intentá de nuevo.",
+        );
+        return;
+      }
       const savedId = r.id ?? r.data?.id ?? payload.id;
       if (savedId && !(await saveSizeGuide(savedId, sizeGuide ?? null))) {
-        notify("err", "El producto se guardó, pero no la guía de talles. Probá guardarlo de nuevo.");
+        setErrorMsg("El producto se guardó, pero no la guía de talles. Probá guardarlo de nuevo.");
       }
       setSavedMsg(
         mode === "create"
@@ -734,7 +732,11 @@ export default function ProductsCrm({
       setIsCreating(false);
       void loadProducts();
     } catch (e) {
-      notify("err", e instanceof Error ? e.message : "Error al guardar");
+      setErrorMsg(
+        e instanceof Error && e.message
+          ? e.message
+          : "No se pudo guardar el producto. Revisá tu conexión e intentá de nuevo.",
+      );
     } finally {
       setSaving(false);
     }
@@ -752,7 +754,11 @@ export default function ProductsCrm({
       setSavedMsg(`El producto "${p.name}" se borró correctamente.`);
       void loadProducts();
     } catch (e) {
-      notify("err", e instanceof Error ? e.message : "Error al borrar");
+      setErrorMsg(
+        e instanceof Error && e.message
+          ? e.message
+          : "No se pudo borrar el producto. Revisá tu conexión e intentá de nuevo.",
+      );
     }
   };
 
@@ -769,6 +775,7 @@ export default function ProductsCrm({
           onCancel={() => setIsCreating(false)}
           submitting={saving}
         />
+        <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
       </section>
     );
   }
@@ -815,6 +822,7 @@ export default function ProductsCrm({
           onCancel={() => setEditingProduct(null)}
           submitting={saving}
         />
+        <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
       </section>
     );
   }
@@ -823,21 +831,7 @@ export default function ProductsCrm({
     <section id="productos" className={cx("w-full scroll-mt-20", className)}>
       <div className="flex flex-col gap-4 relative">
         <SuccessModal message={savedMsg} onClose={() => setSavedMsg(null)} />
-        {/* Toast */}
-        {toast ? (
-          <div
-            className={cx(
-              "fixed top-6 right-6 z-50 rounded-2xl shadow-2xl px-4 py-3 border text-sm font-bold",
-              toast.type === "ok"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                : "bg-rose-50 border-rose-200 text-rose-900",
-            )}
-            role="status"
-          >
-            {toast.text}
-          </div>
-        ) : null}
-
+        <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
         {/* Barra superior: buscar, filtrar y crear */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1 sm:max-w-sm">

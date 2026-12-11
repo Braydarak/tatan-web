@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import * as React from "react";
 import SuccessModal from "@/components/ui/SuccessModal";
+import ErrorModal from "@/components/ui/ErrorModal";
 import {
   apiSiteContent,
   apiSiteContentSave,
@@ -456,6 +457,7 @@ export default function EnviosEditor() {
     box.scrollTo({ top: target.offsetTop - 16, behavior: "smooth" });
   }, [openSection]);
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<Toast>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -498,6 +500,11 @@ export default function EnviosEditor() {
   }, []);
 
   const pushToast = React.useCallback((kind: "ok" | "error", msg: string) => {
+    // Los errores del servidor se muestran en un modal (quedan hasta cerrarlo).
+    if (kind === "error") {
+      setErrorMsg(msg);
+      return;
+    }
     const id = Date.now() + Math.random();
     setToast({ id, kind, msg });
     window.setTimeout(() => {
@@ -746,6 +753,7 @@ export default function EnviosEditor() {
   return (
     <div className="relative w-full">
       <SuccessModal message={savedMsg} onClose={() => setSavedMsg(null)} />
+      <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />
       <header className="sticky top-16 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 border-b border-black/5 bg-[#F7F6F3]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold tracking-tight text-zinc-900">

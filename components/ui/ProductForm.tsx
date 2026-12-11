@@ -556,18 +556,28 @@ export default function ProductForm({
   const [features, setFeatures] = React.useState<string[]>(
     initialData?.features?.length ? initialData.features : [""],
   );
-  const [price, setPrice] = React.useState(
-    initialData?.price ? initialData.price.toString() : "",
-  );
+  // Precio de lista (normal). Si el producto ya tenía oferta, el precio de
+  // lista es el "originalPrice" (el "price" guardado era el ya rebajado).
+  const [price, setPrice] = React.useState(() => {
+    const list =
+      initialData?.originalPrice &&
+      initialData.originalPrice > (initialData.price ?? 0)
+        ? initialData.originalPrice
+        : initialData?.price;
+    return list ? list.toString() : "";
+  });
   const [wholesalePrice, setWholesalePrice] = React.useState(
     initialData?.wholesalePrice ? initialData.wholesalePrice.toString() : "",
   );
   const [wholesaleMinQty, setWholesaleMinQty] = React.useState(
     initialData?.wholesaleMinQty ? initialData.wholesaleMinQty.toString() : "6",
   );
-  const [originalPrice, setOriginalPrice] = React.useState(
-    initialData?.originalPrice?.toString() ?? "",
-  );
+  // Descuento en %, sobre el precio de lista. Vacío / 0 = sin oferta.
+  const [descuento, setDescuento] = React.useState(() => {
+    const o = initialData?.originalPrice ?? 0;
+    const p = initialData?.price ?? 0;
+    return o > p && o > 0 ? String(Math.round(((o - p) / o) * 100)) : "";
+  });
   // Las cuotas las define Mercado Pago / el banco: no se editan acá. Se
   // conserva el valor que ya tenga el producto al guardar.
   const [installments] = React.useState(
@@ -748,11 +758,14 @@ export default function ProductForm({
   };
 
   const priceNum = Number(price) || 0;
-  const originalNum = Number(originalPrice) || 0;
-  const discountPct =
-    originalNum > priceNum && priceNum > 0
-      ? Math.round(((originalNum - priceNum) / originalNum) * 100)
-      : 0;
+  const descuentoNum = Math.min(
+    95,
+    Math.max(0, Math.round(Number(descuento) || 0)),
+  );
+  const discountPct = priceNum > 0 ? descuentoNum : 0;
+  // Precio final que se cobra: precio de lista menos el descuento.
+  const finalPrice =
+    discountPct > 0 ? Math.round(priceNum * (1 - discountPct / 100)) : priceNum;
 
   // Modelos que se guardan (los vacíos se descartan)
   const keptVariants = colorVariants.filter(
@@ -777,7 +790,7 @@ export default function ProductForm({
   const showErr = (e: string | null) => (triedSubmit ? e : null);
 
   // Cuántos datos opcionales hay cargados en cada sección plegable
-  const filledOffer = [originalPrice, taxFreePrice, wholesalePrice].filter(
+  const filledOffer = [descuento, taxFreePrice, wholesalePrice].filter(
     (v) => Number(v) > 0,
   ).length;
   const wholesaleNum = Number(wholesalePrice) || 0;
@@ -833,8 +846,8 @@ export default function ProductForm({
       })),
       description,
       features: features.filter((f) => f.trim().length > 0),
-      price: priceNum,
-      originalPrice: originalNum || undefined,
+      price: finalPrice,
+      originalPrice: discountPct > 0 ? priceNum : undefined,
       wholesalePrice: wholesaleNum > 0 ? wholesaleNum : null,
       wholesaleMinQty: wholesaleNum > 0 ? wholesaleMin : null,
       installments: Number(installments) || 1,
@@ -968,9 +981,14 @@ export default function ProductForm({
                 </div>
 
                 <Field
-                  label="Precio"
+                  label="Precio normal"
                   htmlFor="pf-price"
                   error={showErr(errors.price)}
+                  hint={
+                    discountPct > 0
+                      ? `Con el ${discountPct}% de descuento se cobra ${formatArs(finalPrice)}`
+                      : undefined
+                  }
                 >
                   <div className="relative max-w-60">
                     <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-semibold text-zinc-400">
@@ -1292,24 +1310,30 @@ export default function ProductForm({
               >
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field
-                    label="Precio antes de la oferta"
-                    htmlFor="pf-original"
+                    label="Descuento (%)"
+                    htmlFor="pf-descuento"
                     hint={
                       discountPct > 0
-                        ? `Se muestra como oferta: -${discountPct}%`
-                        : "Dejalo vacío si no está en oferta"
+                        ? `Queda en ${formatArs(finalPrice)} (−${discountPct}%)`
+                        : "Dejalo vacío o en 0 si no está en oferta"
                     }
                   >
-                    <input
-                      id="pf-original"
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      value={originalPrice}
-                      onChange={(e) => setOriginalPrice(e.target.value)}
-                      placeholder="$"
-                      className={inputClass}
-                    />
+                    <div className="relative">
+                      <input
+                        id="pf-descuento"
+                        type="number"
+                        min={0}
+                        max={95}
+                        inputMode="numeric"
+                        value={descuento}
+                        onChange={(e) => setDescuento(e.target.value)}
+                        placeholder="0"
+                        className={cx(inputClass, "pr-8 tabular-nums")}
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-semibold text-zinc-400">
+                        %
+                      </span>
+                    </div>
                   </Field>
                   <Field label="Precio sin impuestos" htmlFor="pf-taxfree">
                     <input
@@ -1820,11 +1844,11 @@ export default function ProductForm({
               </p>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="font-bold tabular-nums text-zinc-900">
-                  {priceNum > 0 ? formatArs(priceNum) : "$ —"}
+                  {priceNum > 0 ? formatArs(finalPrice) : "$ —"}
                 </span>
                 {discountPct > 0 ? (
                   <span className="text-xs tabular-nums text-zinc-400 line-through">
-                    {formatArs(originalNum)}
+                    {formatArs(priceNum)}
                   </span>
                 ) : null}
               </div>

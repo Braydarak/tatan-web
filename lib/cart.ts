@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { trackEvent } from "./analytics";
 
 /**
  * Carrito de la tienda. Vive en el navegador (localStorage), así sobrevive a
@@ -132,6 +133,13 @@ export function addToCart(input: AddToCartInput): number {
       detail: { name: input.name, size: input.size, colorName: input.colorName },
     }),
   );
+  trackEvent("add_to_cart", {
+    productId: input.productId,
+    name: input.name,
+    size: input.size,
+    colorName: input.colorName,
+    quantity: added,
+  });
   return added;
 }
 

@@ -6,7 +6,7 @@
  * del CRM, promoción y categorías.
  */
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { HomeHeroData } from "@/components/sections/HomeHeroEditor";
 import type { Category } from "@/lib/categories";
 import { useLive } from "@/lib/live-data";
@@ -50,6 +50,8 @@ import {
   Send,
   Check,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { productHref } from "@/lib/product-url";
 import { categoryPath } from "@/lib/seo";
@@ -256,6 +258,55 @@ function SeeAll({ href, label = "Ver todo" }: { href: string; label?: string }) 
 
 const delay = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
 
+/**
+ * Carrusel horizontal para ofertas: en mobile se arrastra con el dedo (scroll
+ * nativo con snap); en desktop aparecen flechas para pasar de a una "página".
+ */
+function FeaturedCarousel({
+  showArrows,
+  children,
+}: {
+  showArrows: boolean;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const page = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: "smooth" });
+  };
+  return (
+    <div className="relative">
+      <div
+        ref={ref}
+        className="flex gap-3 sm:gap-6 overflow-x-auto overscroll-x-contain snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {showArrows ? (
+        <>
+          <button
+            type="button"
+            aria-label="Anterior"
+            onClick={() => page(-1)}
+            className="hidden sm:flex absolute -left-3 top-1/2 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full bg-white shadow-md border border-black/5 text-zinc-700 hover:bg-zinc-50 active:scale-95"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Siguiente"
+            onClick={() => page(1)}
+            className="hidden sm:flex absolute -right-3 top-1/2 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full bg-white shadow-md border border-black/5 text-zinc-700 hover:bg-zinc-50 active:scale-95"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default function HomeView({
   initialProducts,
   initialHome,
@@ -274,6 +325,35 @@ export default function HomeView({
     () => loadHomeProducts(allProducts),
     [allProducts],
   );
+
+  // Fila debajo del hero: si hay productos con descuento, se muestran ESOS
+  // (ofertas); si no hay ninguno, se muestran los más nuevos (por createdAt).
+  const { featured, featuredKind } = useMemo(() => {
+    const active = allProducts.filter((p) => p.active !== false);
+    const descuento = (p: ApiProduct) => {
+      const orig = Number(p.originalPrice) || 0;
+      return orig > p.price ? (orig - p.price) / orig : 0;
+    };
+    const ofertas = active
+      .filter((p) => descuento(p) > 0)
+      .sort((a, b) => descuento(b) - descuento(a));
+    if (ofertas.length > 0) {
+      return {
+        featured: ofertas.slice(0, 24).map(mapApiToHomeCard),
+        featuredKind: "oferta" as const,
+      };
+    }
+    const nuevos = [...active]
+      .sort(
+        (a, b) =>
+          (Date.parse(b.createdAt ?? "") || 0) -
+          (Date.parse(a.createdAt ?? "") || 0),
+      )
+      .slice(0, 8)
+      .map((p) => ({ ...mapApiToHomeCard(p), badge: "Nuevo" as const }));
+    return { featured: nuevos, featuredKind: "nuevo" as const };
+  }, [allProducts]);
+
   const sec = hero.sections!;
   const quickAdd = hero.store?.quickAdd !== false;
   // Tarjetas prendidas en el CRM, de categorías que existen y no están ocultas
@@ -285,7 +365,34 @@ export default function HomeView({
   // Promoción elegida en el CRM: solo si el producto existe, tiene stock y
   // la fecha de fin (si hay) no pasó. Si no, se ve la portada normal.
   const promo = hero.promo!;
-  const promoApi = promo.enabled ? apiById.get(promo.productId) : undefined;
+  // Productos con descuento, con stock y activos: candidatos de la promo automática.
+  const ofertaApis = useMemo(
+    () =>
+      allProducts.filter(
+        (p) =>
+          p.active !== false &&
+          p.originalPrice != null &&
+          Number(p.originalPrice) > p.price &&
+          totalStock(buyOptionsFromApi(p)) > 0,
+      ),
+    [allProducts],
+  );
+  // Rotación automática entre los productos en oferta (cada 5s).
+  const [promoIdx, setPromoIdx] = useState(0);
+  useEffect(() => {
+    if (!promo.enabled || !promo.auto || ofertaApis.length <= 1) return;
+    const id = window.setInterval(
+      () => setPromoIdx((i) => (i + 1) % ofertaApis.length),
+      5000,
+    );
+    return () => window.clearInterval(id);
+  }, [promo.enabled, promo.auto, ofertaApis.length]);
+
+  const promoApi = !promo.enabled
+    ? undefined
+    : promo.auto
+      ? ofertaApis[promoIdx % Math.max(1, ofertaApis.length)]
+      : apiById.get(promo.productId);
   const promoProduct: PromoProduct | null =
     promoApi &&
     totalStock(buyOptionsFromApi(promoApi)) > 0 &&
@@ -539,6 +646,92 @@ export default function HomeView({
                 </div>
               </div>
             </div>
+          </section>
+        )}
+
+        {/* ───────── Destacados: ofertas si hay, si no lo más nuevo ───────── */}
+        {featured.length > 0 && (
+          <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-8 sm:pb-12">
+            <div className="flex items-end justify-between gap-3 mb-6 sm:mb-8">
+              <SectionTitle
+                eyebrow={featuredKind === "oferta" ? "Promociones" : "Recién llegados"}
+                title={featuredKind === "oferta" ? "Ofertas" : "Lo nuevo"}
+                subtitle={
+                  featuredKind === "oferta"
+                    ? "Productos con descuento"
+                    : "Lo último que sumamos a la tienda"
+                }
+                barClass={
+                  featuredKind === "oferta"
+                    ? "bg-tatan-acento-rosa"
+                    : "bg-tatan-acento-verde"
+                }
+              />
+              <SeeAll
+                href={featuredKind === "oferta" ? "/ofertas" : "/productos"}
+                label={featuredKind === "oferta" ? "Ver todas" : "Ver más"}
+              />
+            </div>
+
+            {(() => {
+              // "Lo nuevo" muestra 3; "Ofertas" todas.
+              const shown =
+                featuredKind === "nuevo" ? featured.slice(0, 3) : featured;
+              const card = (p: HomeProductCard) => (
+                <ProductCard
+                  {...productCardProps(p)}
+                  buy={quickAdd ? p.buy : undefined}
+                  wholesale={p.buy.wholesale}
+                  showPointsBadge={p.showPointsBadge}
+                  loading="lazy"
+                />
+              );
+              // "Lo nuevo": grilla de 3 en desktop, fila deslizable en mobile.
+              if (featuredKind === "nuevo") {
+                return (
+                  <>
+                    <div className="sm:hidden">
+                      <FeaturedCarousel showArrows={false}>
+                        {shown.map((p) => (
+                          <div
+                            key={`feat-m-${p.id}`}
+                            className="w-[calc(50%-6px)] shrink-0 snap-start flex justify-center"
+                          >
+                            {card(p)}
+                          </div>
+                        ))}
+                      </FeaturedCarousel>
+                    </div>
+                    <div className="hidden sm:grid gap-3 sm:gap-6 justify-center justify-items-center grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(240px,300px))]">
+                      {shown.map((p, idx) => (
+                        <div
+                          key={`feat-d-${p.id}`}
+                          data-reveal
+                          style={delay((idx % 4) * 0.08)}
+                          className="w-full flex justify-center"
+                        >
+                          {card(p)}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                );
+              }
+              // "Ofertas": carrusel en mobile y desktop (flechas + arrastre),
+              // con cards del mismo ancho que la grilla.
+              return (
+                <FeaturedCarousel showArrows={shown.length > 4}>
+                  {shown.map((p) => (
+                    <div
+                      key={`feat-o-${p.id}`}
+                      className="w-[calc(50%-6px)] sm:w-[288px] max-w-[320px] shrink-0 snap-start flex justify-center"
+                    >
+                      {card(p)}
+                    </div>
+                  ))}
+                </FeaturedCarousel>
+              );
+            })()}
           </section>
         )}
 
