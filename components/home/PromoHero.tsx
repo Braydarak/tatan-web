@@ -44,6 +44,10 @@ export default function PromoHero({
         )
       : 0;
   const href = productHref(product);
+  // Botón principal de la promo: va a /ofertas (todas las promociones).
+  const ctaHref = "/ofertas";
+  // Foto del hero de promo: la propia de la promo si se cargó, si no la del producto.
+  const promoImg = promo.imageSrc?.trim() || product.imageSrc;
   const title = promo.title.trim() || product.name;
   // Solo el texto propio de la promo (corto, así el botón queda a la vista)
   const text = promo.text.trim();
@@ -128,10 +132,10 @@ export default function PromoHero({
               style={delay(0.52)}
             >
               <Link
-                href={href}
+                href={ctaHref}
                 className="btn-primary group flex-[1.4] sm:flex-none justify-center font-bold px-5 sm:px-8 py-3.5 rounded-2xl text-base inline-flex items-center gap-2"
               >
-                {promo.ctaText || "Comprar ahora"}
+                {promo.ctaText || "Ver promociones"}
                 <ArrowRight
                   className="w-4 h-4 transition-transform group-hover:translate-x-1"
                   strokeWidth={2.2}
@@ -188,14 +192,14 @@ export default function PromoHero({
                 >
                   <ProductPhoto
                     framed
-                    src={product.imageSrc}
+                    src={promoImg}
                     alt={product.name}
                     fill
                     priority
                     loading="eager"
                     sizes="(max-width: 768px) 80vw, 500px"
                     className={
-                      isPlaceholderImage(product.imageSrc)
+                      isPlaceholderImage(promoImg)
                         ? "object-contain p-6 mix-blend-multiply drop-shadow-lg"
                         : "object-contain p-[7%]"
                     }

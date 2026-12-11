@@ -5,6 +5,7 @@ import "./globals.css";
 import JsonLd from "@/components/seo/JsonLd";
 import { INSTAGRAM_URL, SITE_ALT_NAME, SITE_LOCALE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/seo";
 import ScrollToTop from "@/components/ui/ScrollToTop";
+import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import AnimatedFavicon from "@/components/AnimatedFavicon";
 import StoreChrome from "@/components/ui/StoreChrome";
 import { fetchHomeContentSSR } from "@/lib/home-content";
@@ -110,6 +111,9 @@ export default async function RootLayout({
         />
         <Suspense fallback={null}>
           <ScrollToTop />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AnalyticsTracker />
         </Suspense>
         <AnimatedFavicon />
         <StoreChrome

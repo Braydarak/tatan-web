@@ -3,6 +3,7 @@
 import React from "react";
 import { Send, Check, AlertTriangle } from "lucide-react";
 import { apiContactSubmit } from "@/lib/tatan-api";
+import { trackEvent } from "@/lib/analytics";
 
 function cx(...classes: Array<string | undefined | null | false>) {
   return classes.filter(Boolean).join(" ");
@@ -67,6 +68,7 @@ export default function ContactForm() {
         return;
       }
       setState("ok");
+      trackEvent("contact", { reason });
       setTimeout(() => {
         setName("");
         setEmail("");

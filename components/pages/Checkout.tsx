@@ -24,6 +24,7 @@ import { checkDni, checkEmail, checkPhoneAR } from "@/lib/contact-validation";
 import { lookupPostalCode, type PostalInfo } from "@/lib/postal-codes";
 import OrderSummary, { useOrderTotals } from "@/components/checkout/OrderSummary";
 import { formatArs, useCart } from "@/lib/cart";
+import { trackEvent } from "@/lib/analytics";
 import { selectedQuote, useShipping } from "@/lib/checkout-state";
 import { SHIPPING_DEMO } from "@/lib/shipping";
 import {
@@ -291,6 +292,7 @@ export default function Checkout() {
     }
     setPaying(true);
     setFeedback({ phase: "processing" });
+    trackEvent("begin_checkout", { total: brickAmount });
 
     let order: CreatedOrder | null;
     try {

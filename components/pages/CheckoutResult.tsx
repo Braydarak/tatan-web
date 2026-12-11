@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Bear, { type BearPhase } from "@/components/checkout/Bear";
 import { clearCart } from "@/lib/cart";
 import { clearShipping } from "@/lib/checkout-state";
 import { fetchOrderStatus, type PaymentStatus } from "@/lib/payments";
+import { trackEvent } from "@/lib/analytics";
 
 const COPY: Record<PaymentStatus, { bear: BearPhase; title: string; text: string }> = {
   approved: {
@@ -76,6 +77,16 @@ export default function CheckoutResult({
       clearShipping();
     }
   }, [checked, status]);
+
+  // Compra registrada (una sola vez) cuando el pago queda aprobado.
+  const purchaseTracked = useRef(false);
+  useEffect(() => {
+    if (purchaseTracked.current) return;
+    if (checked && status === "approved" && !demo) {
+      purchaseTracked.current = true;
+      trackEvent("purchase", { reference: reference ?? null });
+    }
+  }, [checked, status, demo, reference]);
 
   const c = COPY[status];
   return (

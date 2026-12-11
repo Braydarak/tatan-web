@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import CrmShell from "@/components/crm/CrmShell";
 import Dashboard from "@/components/crm/Dashboard";
+import Estadisticas from "@/components/crm/Estadisticas";
 import Ventas from "@/components/crm/Ventas";
 import Inventario from "@/components/crm/Inventario";
 import Categorias from "@/components/crm/Categorias";
@@ -14,6 +15,7 @@ import { apiLogout, apiSession, type AdminUser } from "@/lib/tatan-api";
 
 type CrmView =
   | "home"
+  | "estadisticas"
   | "ventas"
   | "productos"
   | "inventario"
@@ -25,6 +27,10 @@ const VIEW_META: Record<CrmView, { title: string; subtitle: string }> = {
   home: {
     title: "Dashboard",
     subtitle: "Resumen de ventas, stock y alertas",
+  },
+  estadisticas: {
+    title: "Estadísticas",
+    subtitle: "Visitas, páginas, clics y acciones de la web",
   },
   ventas: {
     title: "Ventas",
@@ -154,6 +160,8 @@ export default function CrmPage() {
     >
       {view === "home" ? (
         <Dashboard onNavigate={go} />
+      ) : view === "estadisticas" ? (
+        <Estadisticas />
       ) : view === "ventas" ? (
         <Ventas />
       ) : view === "inventario" ? (

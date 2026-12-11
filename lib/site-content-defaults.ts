@@ -14,7 +14,9 @@ import type { EnviosData } from "@/components/sections/EnviosEditor";
 
 export const HOME_PROMO_DEFAULT: HomePromo = {
   enabled: false,
+  auto: false,
   productId: "",
+  imageSrc: "",
   label: "¡Oferta especial!",
   title: "",
   text: "",

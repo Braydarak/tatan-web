@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import HomeView from "@/components/pages/HomeView";
+import AdLandingRedirect from "@/components/analytics/AdLandingRedirect";
 import { fetchAllProductsSSR } from "@/lib/card-props";
 import { fetchCategoriesSSR } from "@/lib/categories";
 import { fetchHomeContentSSR } from "@/lib/home-content";
@@ -17,6 +18,9 @@ export default async function Home() {
     fetchCategoriesSSR(),
   ]);
   return (
-    <HomeView initialProducts={products} initialHome={home} initialCategories={categories} />
+    <>
+      <AdLandingRedirect />
+      <HomeView initialProducts={products} initialHome={home} initialCategories={categories} />
+    </>
   );
 }
